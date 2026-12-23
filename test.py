@@ -1,12 +1,10 @@
 import os
 from options.test_options import TestOptions
-import sys
 from utils.NiftiDataset import *
 import utils.NiftiDataset as NiftiDataset_testing
 from torch.utils.data import DataLoader
 from models import create_model
 import math
-from torch.autograd import Variable
 from tqdm import tqdm
 import datetime
 
@@ -152,7 +150,7 @@ def inference(model, image_path, result_path, resample, resolution, patch_size_x
         batch = (batch - 127.5) / 127.5
 
         batch = torch.from_numpy(batch[np.newaxis, :, :, :])
-        batch = Variable(batch.cuda())
+        batch = batch.to(model.device)
 
         # pred = model(batch)
         model.set_input(batch)
@@ -212,13 +210,14 @@ if __name__ == '__main__':
     opt = TestOptions().parse()
     model = create_model(opt)
     model.setup(opt)
-    images_path = r'/home/cimda/zelinli/NucGAN/GAN/Data_folder/Running/images'
-    output_path = r'/home/cimda/zelinli/NucGAN/GAN/Data_folder/Running/Pred'
-    for image in os.listdir(images_path):
-        image_path = os.path.join(images_path, image)
-        print('processing', image_path)
-        pred_path = os.path.join(output_path, image)
-        inference(model, image_path, pred_path, opt.resample, opt.new_resolution, opt.patch_size[0],
-                  opt.patch_size[1], opt.patch_size[2], opt.stride_inplane, opt.stride_layer, 1)
+    image_path = os.path.abspath(opt.image)
+    result_path = os.path.abspath(opt.result)
+    if not os.path.isfile(image_path):
+        raise FileNotFoundError('Input volume does not exist: {}'.format(image_path))
+    os.makedirs(os.path.dirname(result_path), exist_ok=True)
+    print('processing', image_path)
+    model.eval()
+    inference(model, image_path, result_path, opt.resample, opt.new_resolution, opt.patch_size[0],
+              opt.patch_size[1], opt.patch_size[2], opt.stride_inplane, opt.stride_layer, 1)
 
 

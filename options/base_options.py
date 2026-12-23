@@ -1,5 +1,7 @@
 import argparse
 import os
+from utils_compat import ensure_utils_package
+ensure_utils_package()
 from utils.utils import *
 import torch
 import models
@@ -27,9 +29,10 @@ class BaseOptions():
         parser.add_argument('--n_layers_D', type=int, default=3, help='only used if netD==n_layers')
         parser.add_argument('--netG', type=str, default='resnet_9blocks', help='selects model to use for netG. Look on Networks3D to see the all list')
 
-        parser.add_argument('--gpu_ids', default='2,3', help='gpu ids: e.g. 0  0,1,2, 0,2. use -1 for CPU')
+        parser.add_argument('--gpu_ids', default='0', help='CUDA device ids, or -1 for MPS/CPU')
         parser.add_argument('--name', type=str, default='experiment_name', help='name of the experiment. It decides where to store samples and models')
         parser.add_argument('--model', type=str, default='cycle_gan', help='chooses which model to use. cycle_gan')
+        parser.add_argument('--checkpoint', type=str, default=None, help='generator checkpoint path for inference')
 
         parser.add_argument('--which_direction', type=str, default='AtoB', help='AtoB or BtoA (keep it AtoB)')
         parser.add_argument('--checkpoints_dir', type=str, default='./checkpoints', help='models are saved here')
@@ -97,19 +100,23 @@ class BaseOptions():
 
         self.print_options(opt)
 
-        # set gpu ids
-        str_ids = list(opt.gpu_ids)
-        str_ids.remove(',')
-        opt.gpu_ids = []
-        for str_id in str_ids:
-            id = int(str_id)
-            if id >= 0:
-                opt.gpu_ids.append(id)
-
-        opt.gpu_ids = [0]#本机只有一张卡
-        if len(opt.gpu_ids) > 0:
-            opt.gpu_ids[0] = 0
-            torch.cuda.set_device(opt.gpu_ids[0])
+        requested_gpu_ids = [
+            int(device_id.strip())
+            for device_id in str(opt.gpu_ids).split(',')
+            if device_id.strip()
+        ]
+        if torch.cuda.is_available():
+            device_count = torch.cuda.device_count()
+            opt.gpu_ids = [
+                device_id for device_id in requested_gpu_ids
+                if 0 <= device_id < device_count
+            ]
+            if not opt.gpu_ids and requested_gpu_ids != [-1]:
+                opt.gpu_ids = [0]
+            if opt.gpu_ids:
+                torch.cuda.set_device(opt.gpu_ids[0])
+        else:
+            opt.gpu_ids = []
 
         self.opt = opt
         return self.opt

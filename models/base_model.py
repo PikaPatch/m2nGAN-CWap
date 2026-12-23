@@ -18,7 +18,12 @@ class BaseModel():
         self.opt = opt
         self.gpu_ids = opt.gpu_ids
         self.isTrain = opt.isTrain
-        self.device = torch.device('cuda:{}'.format(self.gpu_ids[0])) if self.gpu_ids else torch.device('cpu')
+        if self.gpu_ids:
+            self.device = torch.device('cuda:{}'.format(self.gpu_ids[0]))
+        elif hasattr(torch.backends, 'mps') and torch.backends.mps.is_available():
+            self.device = torch.device('mps')
+        else:
+            self.device = torch.device('cpu')
         self.save_dir = os.path.join(opt.checkpoints_dir, opt.name)
         self.loss_names = []
         self.model_names = []
@@ -118,15 +123,16 @@ class BaseModel():
         for name in self.model_names:
             if isinstance(name, str):
                 #load_filename = '%s_net_%s.pth' % (which_epoch, name)# for continueing
-                load_filename = 'latest_net_G_A_pre.pth' # for test
-                load_path = os.path.join(self.save_dir, load_filename)
+                load_path = self.opt.checkpoint or os.path.join(
+                    self.save_dir, 'latest_net_G_A_pre.pth'
+                )
                 net = getattr(self, 'net' + name)
                 if isinstance(net, torch.nn.DataParallel):
                     net = net.module
                 print('loading the model from %s' % load_path)
                 # if you are using PyTorch newer than 0.4 (e.g., built from
                 # GitHub source), you can remove str() on self.device
-                state_dict = torch.load(load_path, map_location=str(self.device))
+                state_dict = torch.load(load_path, map_location='cpu')
                 if hasattr(state_dict, '_metadata'):
                     del state_dict._metadata
 

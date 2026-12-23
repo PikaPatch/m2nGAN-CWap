@@ -4,6 +4,8 @@ import math
 import time
 
 import numpy as np
+from utils_compat import ensure_utils_package
+ensure_utils_package()
 # import numpy as np
 from skimage.morphology import ball
 from scipy import ndimage
@@ -38,7 +40,16 @@ def generating_center_nucleus(para):
     saving_cell_path = para[1]
     is_ambiguous_here = para[2]
 
-    embryo_name,tp = os.path.basename(niigz_this).split('.')[0].split('_')[:2]
+    stack_name = os.path.basename(niigz_this)
+    for extension in ('.nii.gz', '.nii'):
+        if stack_name.endswith(extension):
+            stack_name = stack_name[:-len(extension)]
+            break
+    if stack_name.endswith('_segCell'):
+        stack_name = stack_name[:-len('_segCell')]
+    embryo_name, separator, tp = stack_name.rpartition('_')
+    if not separator or not tp.isdigit():
+        raise ValueError('Expected an <embryo>_<timepoint> segmentation name, found {!r}'.format(stack_name))
     seg_cell_arr = nib_load(niigz_this)
     cell_list = np.unique(seg_cell_arr)[1:]
     new_memb_center = np.zeros(seg_cell_arr.shape)
